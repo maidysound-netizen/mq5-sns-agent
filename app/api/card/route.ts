@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!d || d.length > 4000) return new Response("bad card", { status: 400 });
   try {
     const card = decodeCard(d);
-    if (card.title.length > 60 || card.body.length > 80 || card.chip.length > 20) {
+    if (card.title.length > 80 || card.body.length > 140 || card.chip.length > 30) {
       return new Response("card text too long", { status: 400 });
     }
     return await renderCard(card, width);

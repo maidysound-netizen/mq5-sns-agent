@@ -2,12 +2,16 @@
 
 import type { AccountId, PurposeId } from "./options";
 
+export const LANGS = ["ko", "en", "ja"] as const;
+export type Lang = (typeof LANGS)[number];
+export const LANG_LABEL: Record<Lang, string> = { ko: "한국어", en: "영어", ja: "일본어" };
+
 export const STAGES = [
   { n: 0, name: "접수", agent: "PM", model: "—", what: "주제·계정·글 성격 확인" },
-  { n: 1, name: "문안", agent: "writer", model: "opus", what: "카드 일곱 장 문구와 캡션" },
-  { n: 2, name: "문안 검수", agent: "judge", model: "opus", what: "사실·오탈자·말투 판정 (읽기만)" },
+  { n: 1, name: "문안·번역", agent: "writer · translator", model: "opus", what: "한국어 카드 7장과 캡션, 영어·일본어 번역" },
+  { n: 2, name: "문안 검수", agent: "judge", model: "opus", what: "사실·오탈자·말투·번역 판정 (읽기만)" },
   { n: 3, name: "디자인 설계", agent: "card-designer", model: "opus", what: "색·그림·배치 설계서" },
-  { n: 4, name: "카드 구현", agent: "card-builder", model: "sonnet", what: "설계서대로 카드 명세 → PNG" },
+  { n: 4, name: "카드 구현", agent: "card-builder", model: "sonnet", what: "설계서대로 3개 언어 카드 명세 → PNG" },
   { n: 5, name: "교차 검증", agent: "card-verifier", model: "opus", what: "문구와 카드 글자 대조 (읽기만)" },
   { n: 6, name: "최종 검수", agent: "judge", model: "opus", what: "그림까지 보고 공개 가능 판정 (읽기만)" },
   { n: 7, name: "승인", agent: "사람", model: "—", what: "게시될 내용 미리보기 (게시는 안 함)" },
@@ -31,13 +35,14 @@ export type IconId = (typeof ICONS)[number];
 
 export type Card = { title: string; body: string };
 export type Draft = { cards: Card[]; caption: string; hashtags: string[] };
+export type Drafts = Record<Lang, Draft>;
 
-export type Issue = { card: number; problem: string; fix: string };
+export type Issue = { lang: Lang; card: number; problem: string; fix: string };
 export type Review = { verdict: "PASS" | "FIX"; summary: string; issues: Issue[] };
 
 export type Design = {
   theme: ThemeId;
-  chip: string;
+  chips: Record<Lang, string>;
   reason: string;
   cards: { icon: IconId; titleSize: "md" | "lg"; note: string }[];
 };
@@ -49,7 +54,8 @@ export type CardSpec = {
   icon: IconId;
   titleSize: "md" | "lg";
 };
-export type Build = { theme: ThemeId; chip: string; cards: CardSpec[] };
+export type CardSet = { chip: string; cards: CardSpec[] };
+export type Build = { theme: ThemeId; sets: Record<Lang, CardSet> };
 
 export type Verify = {
   verdict: "PASS" | "FIX" | "REDO";
@@ -75,15 +81,16 @@ export type RunInput = { topic: string; account: AccountId; purpose: PurposeId }
 
 // 단계 서버로 보내는 요청
 export type StageRequest =
-  | { stage: 1; input: RunInput; previous?: Draft; review?: Review }
-  | { stage: 2; input: RunInput; draft: Draft }
+  | { stage: 1; part: "write"; input: RunInput; previous?: Draft; review?: Review }
+  | { stage: 1; part: "translate"; input: RunInput; draft: Draft; previous?: Omit<Drafts, "ko">; review?: Review }
+  | { stage: 2; input: RunInput; drafts: Drafts }
   | { stage: 3; input: RunInput; draft: Draft }
-  | { stage: 4; draft: Draft; design: Design; verify?: Verify }
-  | { stage: 5; draft: Draft; design: Design; build: Build }
-  | { stage: 6; input: RunInput; draft: Draft; build: Build };
+  | { stage: 4; drafts: Drafts; design: Design; verify?: Verify }
+  | { stage: 5; drafts: Drafts; design: Design; build: Build }
+  | { stage: 6; input: RunInput; drafts: Drafts; build: Build };
 
 export type StageResult =
-  | { ok: true; stage: 1; draft: Draft; log: StepLog }
+  | { ok: true; stage: 1; drafts: Partial<Drafts>; log: StepLog }
   | { ok: true; stage: 2; review: Review; log: StepLog }
   | { ok: true; stage: 3; design: Design; log: StepLog }
   | { ok: true; stage: 4; build: Build; log: StepLog }
@@ -93,6 +100,7 @@ export type StageResult =
 
 // 카드 그림 주소에 넣는 데이터
 export type CardImage = {
+  lang: Lang;
   theme: ThemeId;
   chip: string;
   title: string;
@@ -113,19 +121,22 @@ export function encodeCard(c: CardImage): string {
 export function decodeCard(s: string): CardImage {
   const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-  return JSON.parse(new TextDecoder().decode(bytes)) as CardImage;
+  const c = JSON.parse(new TextDecoder().decode(bytes)) as CardImage;
+  return { ...c, lang: LANGS.includes(c.lang) ? c.lang : "ko" };
 }
 
-export function cardImageOf(build: Build, i: number): CardImage {
-  const c = build.cards[i];
+export function cardImageOf(build: Build, lang: Lang, i: number): CardImage {
+  const set = build.sets[lang];
+  const c = set.cards[i];
   return {
+    lang,
     theme: build.theme,
-    chip: build.chip,
+    chip: set.chip,
     title: c.title,
     body: c.body,
     icon: c.icon,
     titleSize: c.titleSize,
     index: i,
-    total: build.cards.length,
+    total: set.cards.length,
   };
 }

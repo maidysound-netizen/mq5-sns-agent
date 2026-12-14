@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCOUNTS, PURPOSES, TOPIC_MAX, type AccountId, type PurposeId } from "@/app/lib/options";
 import {
+  LANGS,
+  LANG_LABEL,
   STAGES,
   cardImageOf,
   encodeCard,
   type Build,
   type Design,
-  type Draft,
+  type Drafts,
+  type Lang,
   type Final,
   type Review,
   type RunInput,
@@ -28,7 +31,7 @@ type Run = {
   startedAt: number;
   endedAt?: number;
   logs: StepLog[];
-  draft?: Draft;
+  drafts?: Partial<Drafts>;
   review?: Review;
   design?: Design;
   build?: Build;
@@ -41,8 +44,8 @@ type Run = {
 
 const freshStatus = (): Record<number, Status> => Object.fromEntries(STAGES.map((s) => [s.n, "wait"]));
 
-const cardUrl = (build: Build, i: number, w: 540 | 1080 = 540) =>
-  `/api/card?d=${encodeCard(cardImageOf(build, i))}${w === 540 ? "&w=540" : ""}`;
+const cardUrl = (build: Build, lang: Lang, i: number, w: 540 | 1080 = 540) =>
+  `/api/card?d=${encodeCard(cardImageOf(build, lang, i))}${w === 540 ? "&w=540" : ""}`;
 
 export function Composer() {
   const [topic, setTopic] = useState("");
@@ -50,6 +53,7 @@ export function Composer() {
   const [purpose, setPurpose] = useState<PurposeId>("info");
   const [code, setCode] = useState("");
   const [run, setRun] = useState<Run | null>(null);
+  const [lang, setLang] = useState<Lang>("ko");
   const [now, setNow] = useState(0);
   const resultRef = useRef<HTMLElement>(null);
 
@@ -91,20 +95,30 @@ export function Composer() {
     };
     type S<N> = Extract<Ok, { stage: N }>;
     setNow(Date.now());
+    setLang("ko");
     setRun(state);
     resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
     try {
-      // 1 → 2: 문안과 검수. FIX면 한 번 고치고 다시 검수.
-      let { draft } = await step<S<1>>(1, { stage: 1, input });
-      update({ draft, status: { 1: "done" } });
-      let { review } = await step<S<2>>(2, { stage: 2, input, draft });
+      // 1 → 2: 한국어 문안, 영어·일본어 번역, 검수. FIX면 한 번 고치고 다시 검수.
+      const w = await step<S<1>>(1, { stage: 1, part: "write", input });
+      let ko = w.drafts.ko!;
+      update({ drafts: { ko } });
+      const t = await step<S<1>>(1, { stage: 1, part: "translate", input, draft: ko });
+      let tr = { en: t.drafts.en!, ja: t.drafts.ja! };
+      update({ drafts: { ko, ...tr }, status: { 1: "done" } });
+      let { review } = await step<S<2>>(2, { stage: 2, input, drafts: { ko, ...tr } });
       update({ review });
       if (review.verdict === "FIX") {
         update({ status: { 2: "retry" } });
-        ({ draft } = await step<S<1>>(1, { stage: 1, input, previous: draft, review }));
-        update({ draft, status: { 1: "done" } });
-        ({ review } = await step<S<2>>(2, { stage: 2, input, draft }));
+        if (review.issues.some((x) => x.lang === "ko")) {
+          ko = (await step<S<1>>(1, { stage: 1, part: "write", input, previous: ko, review })).drafts.ko!;
+          update({ drafts: { ko, ...tr } });
+        }
+        const t2 = await step<S<1>>(1, { stage: 1, part: "translate", input, draft: ko, previous: tr, review });
+        tr = { en: t2.drafts.en!, ja: t2.drafts.ja! };
+        update({ drafts: { ko, ...tr }, status: { 1: "done" } });
+        ({ review } = await step<S<2>>(2, { stage: 2, input, drafts: { ko, ...tr } }));
         update({ review });
         if (review.verdict === "FIX") {
           update({ status: { 2: "stop" }, active: null, stopped: "문안 검수에서 두 번 연속 고칠 곳이 나왔습니다. 사람이 문안을 확인해야 합니다." });
@@ -112,19 +126,20 @@ export function Composer() {
         }
       }
       update({ status: { 2: "done" } });
+      const drafts: Drafts = { ko, ...tr };
 
       // 3 → 4 → 5: 설계, 구현, 교차 검증. 통과 못 하면 구현을 한 번 다시.
-      const { design } = await step<S<3>>(3, { stage: 3, input, draft });
+      const { design } = await step<S<3>>(3, { stage: 3, input, draft: ko });
       update({ design, status: { 3: "done" } });
-      let { build } = await step<S<4>>(4, { stage: 4, draft, design });
+      let { build } = await step<S<4>>(4, { stage: 4, drafts, design });
       update({ build, status: { 4: "done" } });
-      let { verify } = await step<S<5>>(5, { stage: 5, draft, design, build });
+      let { verify } = await step<S<5>>(5, { stage: 5, drafts, design, build });
       update({ verify });
       if (verify.verdict !== "PASS") {
         update({ status: { 5: "retry" } });
-        ({ build } = await step<S<4>>(4, { stage: 4, draft, design, verify }));
+        ({ build } = await step<S<4>>(4, { stage: 4, drafts, design, verify }));
         update({ build, status: { 4: "done" } });
-        ({ verify } = await step<S<5>>(5, { stage: 5, draft, design, build }));
+        ({ verify } = await step<S<5>>(5, { stage: 5, drafts, design, build }));
         update({ verify });
         if (verify.verdict !== "PASS") {
           update({ status: { 5: "stop" }, active: null, stopped: "교차 검증을 두 번 통과하지 못했습니다. 사람이 카드를 확인해야 합니다." });
@@ -134,7 +149,7 @@ export function Composer() {
       update({ status: { 5: "done" } });
 
       // 6: 그림까지 보고 최종 검수. 7: 사람 승인.
-      const { final } = await step<S<6>>(6, { stage: 6, input, draft, build });
+      const { final } = await step<S<6>>(6, { stage: 6, input, drafts, build });
       update({ final, status: { 6: "done", 7: "run" }, active: 7, finished: true });
     } catch (error) {
       const n = state.active ?? 0;
@@ -167,8 +182,8 @@ export function Composer() {
             카드 일곱 장
           </h1>
           <p className="max-w-md leading-relaxed text-haze">
-            카드에 주제를 적고 실행하면, 역할을 나눈 에이전트들이 문안 → 검수 → 디자인 → 카드 그림 → 검증까지 이어서
-            만듭니다. 게시는 하지 않습니다.
+            카드에 주제를 적고 실행하면, 역할을 나눈 에이전트들이 문안 → 번역 → 검수 → 디자인 → 카드 그림 → 검증까지
+            이어서 만듭니다. 한국어·영어·일본어 세 벌이 나옵니다. 게시는 하지 않습니다.
           </p>
         </div>
 
@@ -275,7 +290,7 @@ export function Composer() {
               {busy ? "만드는 중…" : "카드 만들기"}
             </button>
           </div>
-          <p className="text-sm text-haze">한 번 실행에 1~2분쯤 걸립니다.</p>
+          <p className="text-sm text-haze">한 번 실행에 2분쯤 걸립니다.</p>
         </div>
       </form>
 
@@ -338,21 +353,38 @@ export function Composer() {
             <ul className="space-y-1 text-sm text-haze">
               {run.review.issues.map((x, i) => (
                 <li key={i}>
-                  {x.card ? `${x.card}장` : "캡션"} · {x.problem} → {x.fix}
+                  {LANG_LABEL[x.lang]} {x.card ? `${x.card}장` : "캡션"} · {x.problem} → {x.fix}
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
 
+        {run?.drafts?.en ? (
+          <div role="tablist" aria-label="언어" className="inline-flex rounded-full border border-ridge p-1">
+            {LANGS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="tab"
+                aria-selected={lang === l}
+                onClick={() => setLang(l)}
+                className={`rounded-full px-5 py-1.5 text-sm transition-colors ${lang === l ? "bg-gold text-night" : "text-haze hover:text-moon"}`}
+              >
+                {LANG_LABEL[l]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         {run?.build ? (
           <ol className="-mx-6 flex snap-x gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
-            {run.build.cards.map((c, i) => (
+            {run.build.sets[lang].cards.map((c, i) => (
               <li key={i} className="w-56 shrink-0 snap-start md:w-auto">
-                <a href={cardUrl(run.build!, i, 1080)} target="_blank" rel="noreferrer" className="block">
+                <a href={cardUrl(run.build!, lang, i, 1080)} target="_blank" rel="noreferrer" className="block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={cardUrl(run.build!, i)}
+                    src={cardUrl(run.build!, lang, i)}
                     alt={`${i + 1}번째 카드: ${c.title.replace(/\n/g, " ")}`}
                     width={540}
                     height={675}
@@ -366,16 +398,16 @@ export function Composer() {
                 <div>
                   <h3 className="mb-3 text-sm text-haze">해시태그</h3>
                   <p className="leading-relaxed text-gold">
-                    {run.draft?.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")}
+                    {(run.drafts?.[lang] ?? run.drafts?.ko)?.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")}
                   </p>
                 </div>
                 <p className="text-xs text-haze">카드를 누르면 1080×1350 원본 PNG가 열립니다.</p>
               </div>
             </li>
           </ol>
-        ) : run?.draft ? (
+        ) : run?.drafts?.ko ? (
           <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {run.draft.cards.map((c, i) => (
+            {(run.drafts[lang] ?? run.drafts.ko).cards.map((c, i) => (
               <li key={i} className="rounded-2xl border border-ridge bg-dusk/40 p-4">
                 <p className="text-xs text-haze">{i + 1}장</p>
                 <p className="mt-1 whitespace-pre-line font-serif font-bold">{c.title}</p>
@@ -385,10 +417,10 @@ export function Composer() {
           </ol>
         ) : null}
 
-        {run?.draft ? (
+        {run?.drafts?.ko ? (
           <div className="rounded-2xl border border-ridge bg-dusk/40 p-6">
-            <h3 className="mb-2 text-sm text-haze">인스타그램 캡션</h3>
-            <p className="max-w-3xl whitespace-pre-line leading-relaxed">{run.draft.caption}</p>
+            <h3 className="mb-2 text-sm text-haze">인스타그램 캡션 ({LANG_LABEL[run.drafts[lang] ? lang : "ko"]})</h3>
+            <p className="max-w-3xl whitespace-pre-line leading-relaxed">{(run.drafts[lang] ?? run.drafts.ko).caption}</p>
           </div>
         ) : null}
 
@@ -425,13 +457,13 @@ export function Composer() {
           </div>
         ) : null}
 
-        {run?.finished && run.build && run.draft ? (
+        {run?.finished && run.build && run.drafts ? (
           <div className="rounded-2xl border border-gold/50 bg-dusk/60 p-6">
             {run.approved ? (
               <div className="space-y-3">
                 <h3 className="font-serif text-xl font-bold">게시될 내용 미리보기</h3>
                 <p className="text-sm text-haze">
-                  {label} · 인스타그램·스레드 · 카드 {run.build.cards.length}장 (1 → {run.build.cards.length} 순서)
+                  {label} · 인스타그램·스레드 · 한국어·영어·일본어 각 {run.build.sets.ko.cards.length}장, 모두 {LANGS.length * run.build.sets.ko.cards.length}장
                 </p>
                 <p className="text-sm text-haze">
                   이 서비스는 실제로 게시하지 않습니다. 미리보기까지만 만들고, 실제 게시는 사람이 따로 합니다.

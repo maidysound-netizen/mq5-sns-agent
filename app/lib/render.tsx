@@ -45,7 +45,12 @@ function googleFont(family: string, weight: number, text: string) {
   return p;
 }
 
-const NEXT_LABEL = "넘겨 보기 →";
+// 언어별 글꼴과 '넘겨 보기' 문구. 명조 글꼴에는 일본어 가나가 없어서 일본어는 Noto JP를 쓴다.
+const LANG_STYLE = {
+  ko: { serif: ["Nanum+Myeongjo", 800], sans: ["Noto+Sans+KR", 500], next: "넘겨 보기 →", keepAll: true },
+  en: { serif: ["Noto+Serif", 700], sans: ["Noto+Sans", 500], next: "Swipe →", keepAll: true },
+  ja: { serif: ["Noto+Serif+JP", 700], sans: ["Noto+Sans+JP", 500], next: "次へ →", keepAll: false },
+} as const;
 
 function rgba(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -54,6 +59,8 @@ function rgba(hex: string, a: number) {
 
 export async function renderCard(card: CardImage, width = 1080) {
   const s = width / 1080;
+  const ls = LANG_STYLE[card.lang] ?? LANG_STYLE.ko;
+  const NEXT_LABEL = ls.next;
   const t = THEMES[card.theme] ?? THEMES.night;
   const icon = ICONS.includes(card.icon) ? card.icon : "sparkles";
   const last = card.index === card.total - 1;
@@ -61,11 +68,11 @@ export async function renderCard(card: CardImage, width = 1080) {
   const circled = card.title.match(/^([\u2460-\u2468])\s*/);
   const badge = circled ? String(circled[1].charCodeAt(0) - 0x2460 + 1) : null;
   const titleLines = card.title.slice(circled ? circled[0].length : 0).split("\n").slice(0, 3);
-  const titlePx = (card.titleSize === "lg" ? 82 : 68) * s;
+  const titlePx = (card.lang === "en" ? (card.titleSize === "lg" ? 70 : 60) : card.titleSize === "lg" ? 82 : 68) * s;
 
   const [serif, sans] = await Promise.all([
-    googleFont("Nanum+Myeongjo", 800, card.title.replace(/\n/g, "")),
-    googleFont("Noto+Sans+KR", 500, card.body + card.chip + NEXT_LABEL + "123456789"),
+    googleFont(ls.serif[0], ls.serif[1], card.title.replace(/\n/g, "")),
+    googleFont(ls.sans[0], ls.sans[1], card.body + card.chip + NEXT_LABEL + "123456789"),
   ]);
 
   return new ImageResponse(
@@ -175,7 +182,7 @@ export async function renderCard(card: CardImage, width = 1080) {
               lineHeight: 1.6,
               textAlign: "center",
               color: t.muted,
-              wordBreak: "keep-all",
+              wordBreak: ls.keepAll ? "keep-all" : "normal",
             }}
           >
             {card.body}
@@ -205,8 +212,8 @@ export async function renderCard(card: CardImage, width = 1080) {
       width,
       height: Math.round(width * 1.25),
       fonts: [
-        { name: "Serif", data: await serif, weight: 800, style: "normal" },
-        { name: "Sans", data: await sans, weight: 500, style: "normal" },
+        { name: "Serif", data: await serif, weight: ls.serif[1], style: "normal" },
+        { name: "Sans", data: await sans, weight: ls.sans[1], style: "normal" },
       ],
       headers: { "cache-control": "public, max-age=31536000, immutable" },
     },
