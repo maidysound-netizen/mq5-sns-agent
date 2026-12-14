@@ -15,13 +15,3 @@ export type AccountId = (typeof ACCOUNTS)[number]["id"];
 export type PurposeId = (typeof PURPOSES)[number]["id"];
 
 export const TOPIC_MAX = 40;
-
-export type DraftCard = { title: string; body: string };
-export type Draft = {
-  cards: DraftCard[];
-  caption: string;
-  hashtags: string[];
-};
-export type DraftResponse =
-  | { ok: true; draft: Draft; seconds: number; costUsd: number; tokens: number }
-  | { ok: false; error: string };
