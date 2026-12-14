@@ -25,6 +25,7 @@ type Status = "wait" | "run" | "done" | "retry" | "stop";
 type Ok = Extract<StageResult, { ok: true }>;
 
 type Run = {
+  id?: string | null;
   input: RunInput;
   status: Record<number, Status>;
   active: number | null;
@@ -56,6 +57,23 @@ export function Composer() {
   const [lang, setLang] = useState<Lang>("ko");
   const [now, setNow] = useState(0);
   const resultRef = useRef<HTMLElement>(null);
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+
+  // 실행 기록 저장. 요청이 순서대로 가도록 줄을 세워 보낸다(늦게 출발한 옛 상태가 새 상태를 덮지 않게).
+  function save(r: Run) {
+    if (!r.id) return;
+    const status = r.approved ? "approved" : r.stopped ? "stopped" : r.finished ? "done" : "running";
+    const body = JSON.stringify({
+      status,
+      costUsd: r.logs.reduce((a, l) => a + l.costUsd, 0),
+      seconds: ((r.endedAt ?? Date.now()) - r.startedAt) / 1000,
+      data: r,
+    });
+    const headers = { "content-type": "application/json", "x-demo-code": code.trim() };
+    saveQueue.current = saveQueue.current.then(() =>
+      fetch(`/api/runs/${r.id}`, { method: "PUT", headers, body }).catch(() => undefined),
+    );
+  }
 
   const label = ACCOUNTS.find((a) => a.id === account)!.label;
   const busy = !!run && !run.finished && !run.stopped;
@@ -81,11 +99,12 @@ export function Composer() {
     e.preventDefault();
     if (!topic.trim() || !code.trim() || busy) return;
     const input: RunInput = { topic: topic.trim(), account, purpose };
-    let state: Run = { input, status: { ...freshStatus(), 0: "done" }, active: 1, startedAt: Date.now(), logs: [] };
+    let state: Run = { input, status: { ...freshStatus(), 0: "run" }, active: 0, startedAt: Date.now(), logs: [] };
     const update = (patch: Partial<Run>) => {
       state = { ...state, ...patch, status: { ...state.status, ...(patch.status ?? {}) } };
       if (state.finished || state.stopped) state.endedAt ??= Date.now();
       setRun(state);
+      save(state);
     };
     const step = async <T extends Ok>(n: number, req: StageRequest) => {
       update({ active: n, status: { [n]: "run" } });
@@ -98,6 +117,24 @@ export function Composer() {
     setLang("ko");
     setRun(state);
     resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    // 0: 접수. 실행 기록을 만들고 하루 실행 횟수를 확인한다.
+    try {
+      const res = await fetch("/api/runs", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-demo-code": code.trim() },
+        body: JSON.stringify(input),
+      });
+      const j = (await res.json()) as { ok: boolean; id?: string | null; error?: string };
+      if (!j.ok) {
+        update({ status: { 0: "stop" }, active: null, stopped: j.error ?? "실행을 시작하지 못했습니다." });
+        return;
+      }
+      update({ id: j.id ?? null, status: { 0: "done" } });
+    } catch {
+      update({ status: { 0: "stop" }, active: null, stopped: "서버에 연결하지 못했습니다. 잠시 뒤 다시 실행해 주세요." });
+      return;
+    }
 
     try {
       // 1 → 2: 한국어 문안, 영어·일본어 번역, 검수. FIX면 한 번 고치고 다시 검수.
@@ -163,7 +200,9 @@ export function Composer() {
 
   function approve() {
     if (!run) return;
-    setRun({ ...run, approved: true, status: { ...run.status, 7: "done" }, active: null });
+    const next: Run = { ...run, approved: true, status: { ...run.status, 7: "done" }, active: null };
+    setRun(next);
+    save(next);
   }
 
   const totals = run?.logs.reduce(
@@ -302,6 +341,14 @@ export function Composer() {
           {run && totals ? (
             <p className="text-sm text-haze">
               {elapsed}초 · 토큰 {totals.t.toLocaleString()}개 · 비용 ${totals.c.toFixed(3)}
+              {run.id ? (
+                <>
+                  {" · "}
+                  <a href={`/history/${run.id}`} className="text-gold underline-offset-4 hover:underline">
+                    실행 기록
+                  </a>
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>

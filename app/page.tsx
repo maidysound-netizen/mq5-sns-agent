@@ -8,7 +8,7 @@ export default function Home() {
     <main className="mx-auto w-full max-w-6xl space-y-24 px-6 pb-24 pt-8">
       <header className="flex items-center justify-between text-sm">
         <span className="font-serif text-base font-bold text-moon">카드 공방</span>
-        <Link href={`/runs/${run.id}`} className="text-haze underline-offset-4 hover:text-moon hover:underline">
+        <Link href="/history" className="text-haze underline-offset-4 hover:text-moon hover:underline">
           지난 실행 기록 보기
         </Link>
       </header>
