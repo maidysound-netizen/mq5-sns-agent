@@ -27,9 +27,12 @@ body {
     var(--color-night);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-gold);
-  outline-offset: 3px;
+/* base 층에 둬야 화면별 설정(outline-none 등)이 이긴다 */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
 }
 
 /* 카드 한 장: 1080×1350 비율과 같은 4:5 */

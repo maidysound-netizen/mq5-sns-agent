@@ -95,7 +95,7 @@ export function Composer() {
               className={`moon-glow pointer-events-none absolute -inset-10 rounded-full bg-gold/10 blur-3xl ${running ? "" : "opacity-60"}`}
               aria-hidden
             />
-            <div className="card relative flex flex-col rounded-[28px] p-7">
+            <div className="card relative flex flex-col rounded-[28px] p-7 ring-1 ring-transparent transition focus-within:ring-gold/50">
               <div className="flex items-center justify-between text-xs text-moon/80">
                 <span>{handle}</span>
                 <span className="rounded-full border border-gold/60 px-3 py-1">
@@ -109,7 +109,9 @@ export function Composer() {
                   onChange={(e) => setTopic(e.target.value.slice(0, TOPIC_MAX))}
                   rows={3}
                   placeholder={"예) 겨울 밤,\n잠이 안 올 때"}
-                  className="w-full resize-none bg-transparent text-center font-serif text-3xl font-bold leading-snug text-moon placeholder:text-moon/25 focus:outline-none sm:text-4xl"
+                  className={`w-full resize-none overflow-hidden bg-transparent text-center font-serif font-bold leading-snug text-moon outline-none placeholder:text-moon/25 focus-visible:outline-none ${
+                    topic.length > 16 ? "text-2xl" : topic.length > 9 ? "text-[1.7rem] sm:text-3xl" : "text-3xl sm:text-4xl"
+                  }`}
                 />
                 <span className="my-5 h-px w-10 bg-gold/60" aria-hidden />
                 <span className="text-sm text-moon/60">
