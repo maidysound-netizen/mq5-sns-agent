@@ -243,6 +243,7 @@ function validInput(input: unknown): input is RunInput {
 }
 
 // 도구: 카드 명세 글자가 문안·설계서와 똑같은지 문자 그대로 비교한다.
+// 도구 compareBuild: 문안·설계서와 카드 명세를 문자 그대로 비교해 불일치 목록을 낸다.
 function compareBuild(drafts: Drafts, design: Design, build: Build): string[] {
   const out: string[] = [];
   if (build.theme !== design.theme) out.push(`색 조합이 설계서(${design.theme})와 다릅니다: ${build.theme}`);
@@ -343,12 +344,11 @@ async function stage1Translate(req: Extract<StageRequest, { part: "translate" }>
   };
 }
 
-async function stage2(req: Extract<StageRequest, { stage: 2 }>): Promise<StageResult> {
-  const model: AgentModel = "claude-opus-5-5";
-  // 도구: 글자 수는 에이전트가 세지 않고 코드가 센다.
-  const lengths = LANGS.map((lang) => {
+// 도구 countLengths: 글자 수는 에이전트가 세지 않고 코드가 센다. 언어별 길이 기준을 넘은 곳 목록.
+function countLengths(drafts: Drafts): string {
+  return LANGS.map((lang) => {
     const lim = LIMITS[lang];
-    const over = req.drafts[lang].cards.flatMap((c, i) => {
+    const over = drafts[lang].cards.flatMap((c, i) => {
       const lines = c.title.split("\n");
       const bad: string[] = [];
       if (lines.length > 2) bad.push(`${i + 1}장 제목 ${lines.length}줄`);
@@ -358,6 +358,11 @@ async function stage2(req: Extract<StageRequest, { stage: 2 }>): Promise<StageRe
     });
     return `${LANG_LABEL[lang]}: ${over.length ? over.join(", ") : "기준 안"}`;
   }).join("\n");
+}
+
+async function stage2(req: Extract<StageRequest, { stage: 2 }>): Promise<StageResult> {
+  const model: AgentModel = "claude-opus-5-5";
+  const lengths = countLengths(req.drafts);
   const run = await runAgent<Review>({
     name: "judge",
     model,
@@ -455,7 +460,8 @@ async function stage4(req: Extract<StageRequest, { stage: 4 }>): Promise<StageRe
 }
 
 async function stage5(req: Extract<StageRequest, { stage: 5 }>): Promise<StageResult> {
-  const model: AgentModel = "claude-opus-5-5";
+  // 세팅 비교 실험용: VERIFIER_MODEL=claude-sonnet-5-5 이면 검증자를 sonnet으로 돌린다(기본 opus).
+  const model: AgentModel = process.env.VERIFIER_MODEL === "claude-sonnet-5-5" ? "claude-sonnet-5-5" : "claude-opus-5-5";
   const mismatches = compareBuild(req.drafts, req.design, req.build);
   const run = await runAgent<Omit<Verify, "toolCheck">>({
     name: "card-verifier",
