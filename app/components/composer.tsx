@@ -31,7 +31,7 @@ export function Composer() {
   const [elapsed, setElapsed] = useState(0);
   const resultRef = useRef<HTMLElement>(null);
 
-  const handle = ACCOUNTS.find((a) => a.id === account)!.handle;
+  const handle = ACCOUNTS.find((a) => a.id === account)!.label;
   const running = state.kind === "running";
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export function Composer() {
                     className="peer sr-only"
                   />
                   <span className="block rounded-full border border-ridge px-4 py-2 text-sm text-haze transition-colors peer-checked:border-gold peer-checked:text-moon peer-focus-visible:outline-2 peer-focus-visible:outline-gold">
-                    {a.label} <span className="text-haze/70">{a.handle}</span>
+                    {a.label}
                   </span>
                 </label>
               ))}

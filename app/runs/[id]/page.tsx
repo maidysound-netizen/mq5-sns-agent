@@ -19,7 +19,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         <Link href="/" className="text-sm text-gold">← 처음으로</Link>
         <h1 className="font-serif text-3xl font-bold">{run.topic}</h1>
         <p className="text-haze">
-          {run.account} · {run.purpose} · <span className="font-medium">{run.status}</span>
+          {run.purpose} · <span className="font-medium">{run.status}</span>
         </p>
       </header>
 

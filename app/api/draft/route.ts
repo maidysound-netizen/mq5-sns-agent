@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   const prompt = [
     `주제: ${topic}`,
-    `계정: ${account.handle} (${account.voice})`,
+    `계정 말투: ${account.voice}`,
     `글 성격: ${purpose.rule}`,
     "",
     "인스타그램 캐러셀 카드 7장의 한국어 문구를 써라.",

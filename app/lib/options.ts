@@ -1,7 +1,8 @@
 // 새 실행 폼과 서버가 함께 쓰는 선택지. 서버는 이 목록에 없는 값을 받지 않는다.
+// 화면에는 계정 이름(@아이디)을 보여 주지 않는다.
 export const ACCOUNTS = [
-  { id: "tarot", handle: "@account", label: "타로 계정", voice: "차분하고 다정한 밤 분위기, 존댓말" },
-  { id: "main", handle: "@account", label: "메인 계정", voice: "만드는 사람의 작업 일지 말투, 짧고 담백하게" },
+  { id: "tarot", label: "타로 계정", voice: "차분하고 다정한 밤 분위기, 존댓말" },
+  { id: "main", label: "메인 계정", voice: "만드는 사람의 작업 일지 말투, 짧고 담백하게" },
 ] as const;
 
 export const PURPOSES = [
