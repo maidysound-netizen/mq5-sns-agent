@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* 색은 실제 카드 결과물(밤하늘 남색 + 금색 선 그림)에서 가져왔다. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-night: #1c1a3c;
+  --color-dusk: #29264f;
+  --color-ridge: #3d3970;
+  --color-gold: #d8b46a;
+  --color-moon: #f3e9d2;
+  --color-haze: #aaa6cc;
+  --font-serif: var(--font-myeongjo), "AppleMyungjo", serif;
+  --font-sans: var(--font-noto), "Apple SD Gothic Neo", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-night);
+  color: var(--color-moon);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  overflow-x: clip;
+  word-break: keep-all; /* 한국어 단어 중간에서 줄이 끊기지 않게 */
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(80rem 40rem at 70% -10%, #2c2860 0%, transparent 60%),
+    var(--color-night);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+/* 카드 한 장: 1080×1350 비율과 같은 4:5 */
+.card {
+  aspect-ratio: 4 / 5;
+  background:
+    radial-gradient(70% 45% at 50% 32%, rgba(216, 180, 106, 0.16), transparent 70%),
+    linear-gradient(180deg, #24214a 0%, #17152f 100%);
+  box-shadow: 0 1px 0 rgba(243, 233, 210, 0.08) inset, 0 30px 60px -30px rgba(0, 0, 0, 0.7);
+}
+
+.moon-glow {
+  animation: glow 3.2s ease-in-out infinite;
+}
+
+@keyframes glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moon-glow { animation: none; }
 }

@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@anthropic-ai/claude-agent-sdk"],
   outputFileTracingIncludes: {
     "/api/spike": ["./node_modules/@anthropic-ai/claude-agent-sdk-linux-*/**/*"],
+    "/api/draft": ["./node_modules/@anthropic-ai/claude-agent-sdk-linux-*/**/*"],
   },
   cacheComponents: true,
   partialPrefetching: true,
