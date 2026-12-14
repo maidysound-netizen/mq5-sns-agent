@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-14-winter-sleep",
+  "topic": "겨울 밤 잠 잘 오는 루틴",
+  "account": "타로 계정",
+  "purpose": "교재용 정보 글 (홍보 아님)",
+  "status": "승인 대기 (게시 안 함)",
+  "languages": ["ko", "en", "ja"],
+  "cardsPerLanguage": 7,
+  "steps": [
+    { "phase": 1, "name": "설계", "agent": "card-designer", "model": "opus", "seconds": 214, "tokens": 122791, "result": "설계서 01_design.md" },
+    { "phase": 2, "name": "구현", "agent": "card-builder", "model": "sonnet", "seconds": 277, "tokens": 127455, "result": "카드 21장" },
+    { "phase": 2, "name": "검증 1회", "agent": "card-verifier", "model": "opus", "seconds": 87, "tokens": 144519, "result": "PASS 18 / FIX 1 / REDO 1 (+PM FIX 1)" },
+    { "phase": 3, "name": "설계 REDO", "agent": "card-designer", "model": "opus", "seconds": 23, "tokens": null, "result": "영어 큰 글씨 글꼴 교체" },
+    { "phase": 3, "name": "구현 고침", "agent": "card-builder", "model": "sonnet", "seconds": 81, "tokens": null, "result": "3곳 고침" },
+    { "phase": 3, "name": "검증 2회", "agent": "card-verifier", "model": "opus", "seconds": 38, "tokens": null, "result": "모두 PASS" },
+    { "phase": 4, "name": "최종 검수", "agent": "vicejudge", "model": "opus", "seconds": 44, "tokens": 50726, "result": "통과 + 선택 다듬기 4건" },
+    { "phase": 3, "name": "다듬기 설계", "agent": "card-designer", "model": "opus", "seconds": 32, "tokens": null, "result": "그림 3곳·화살표" },
+    { "phase": 3, "name": "다듬기 구현", "agent": "card-builder", "model": "sonnet", "seconds": 108, "tokens": null, "result": "21장 다시 찍음" },
+    { "phase": 3, "name": "검증 3회", "agent": "card-verifier", "model": "opus", "seconds": 47, "tokens": null, "result": "모두 PASS" }
+  ],
+  "humanCheckpoints": [
+    "올릴 계정 확정 (다이어리 → 타로 계정으로 변경)",
+    "앱 언급 제외 (교재용 글)",
+    "선택 다듬기 반영 승인",
+    "다듬기 결과 확인",
+    "게시 승인 — 하지 않음"
+  ],
+  "failures": [
+    { "stage": "설계", "what": "영어 큰 글씨에 한국어 명조를 써서 ' – , 가 넓게 벌어짐", "fix": "라틴 문자는 라틴 글꼴 규칙" },
+    { "stage": "검증", "what": "한국어 2장 '1~2시간 / 전,' 줄바꿈을 검증자가 놓침 (PM 발견)", "fix": "숫자·단위 줄바꿈을 검증 기준에 추가" },
+    { "stage": "구현", "what": "일본어 줄 첫머리가 「と、」", "fix": "일본어 줄바꿈 금지 규칙" },
+    { "stage": "접수", "what": "교재용 글에 앱 홍보를 넣을지 물음", "fix": "접수 폼에 '성격' 칸" },
+    { "stage": "설계", "what": "촛불·폰 위치·침대 모양이 문구 뜻과 어긋남 (최종 검수에서 발견)", "fix": "설계서에 그림-문구 뜻 점검 항목" }
+  ],
+  "note": "토큰 칸의 —는 에이전트를 이어서 실행해 단계별 값을 따로 받지 못한 칸."
+}
